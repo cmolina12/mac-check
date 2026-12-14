@@ -1,0 +1,28 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "mac-check",
+  "title": "Mac Check",
+  "description": "See what is using your Mac's memory and quit it",
+  "icon": "icon.png",
+  "author": "cmolina12",
+  "categories": ["System"],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "memory",
+      "title": "Why Is My Mac Slow",
+      "description": "Memory pressure, swap and memory per app",
+      "mode": "view"
+    }
+  ],
+  "dependencies": { "@raycast/api": "^1.0.0" },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.0.0"
+  },
+  "scripts": {
+    "build": "ray build -e dist -o build",
+    "typecheck": "tsc --noEmit"
+  }
+}
