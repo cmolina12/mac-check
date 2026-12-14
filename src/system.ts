@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 
-export type App = { name: string; path?: string; mb: number; processes: number };
+export type App = { name: string; path?: string; command: string; mb: number; processes: number };
 
 const run = (file: string, args: string[]) =>
   execFileSync(file, args, { encoding: "utf8", maxBuffer: 10 * 1024 * 1024 }).toString();
@@ -27,7 +27,7 @@ export function groupByApp(ps: string, footprint: Map<string, number>): App[] {
     // The first ".app" in the path is the outermost bundle.
     const bundle = command.match(/^(.*?\/([^/]+)\.app)\//);
     const name = bundle?.[2] ?? command.split("/").pop()!;
-    const app = apps.get(name) ?? { name, path: bundle?.[1], mb: 0, processes: 0 };
+    const app = apps.get(name) ?? { name, path: bundle?.[1], command, mb: 0, processes: 0 };
     app.mb += footprint.get(pid) ?? 0;
     app.processes += 1;
     apps.set(name, app);

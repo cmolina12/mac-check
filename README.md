@@ -31,8 +31,12 @@ problem and which app is eating it. It's built and tested on a MacBook Air M1 wi
 | ⏱️ **Uptime** | With a restart hint after 3+ days when pressure isn't green |
 | 📊 **Top 20 apps** | Sorted by memory, with helper processes added to their parent app |
 
-From the list you can **quit an app** (it quits normally, so it can still ask you to save) and
-**refresh** with <kbd>⌘</kbd> <kbd>R</kbd>.
+A side panel explains whatever you select: what a process is, how much memory it uses, where it
+lives, and what the system numbers mean.
+
+**Quit an app** with <kbd>⌃</kbd> <kbd>X</kbd> or from the actions menu (<kbd>⌘</kbd> <kbd>K</kbd>).
+It asks first, then quits normally, so the app can still ask you to save. **Refresh** with
+<kbd>⌘</kbd> <kbd>R</kbd> or <kbd>↵</kbd>.
 
 ## Install
 
