@@ -1,15 +1,31 @@
 import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, List, showToast, Toast } from "@raycast/api";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { explainProcess, systemHelp } from "./explain";
-import { App, canQuit, quitApp, readSystem } from "./system";
+import { App, canQuit, quitApp, readSystem, System } from "./system";
 
 const colors: Record<string, Color> = { Green: Color.Green, Yellow: Color.Yellow, Red: Color.Red };
 const size = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`);
 
 export default function Command() {
-  const [system, setSystem] = useState(readSystem);
-  const refresh = () => setSystem(readSystem());
-  const restartHint = system.uptimeDays >= 3 && system.pressure !== "Green";
+  const [system, setSystem] = useState<System>();
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Tinycast only shows loading on an empty list, so a manual refresh says so in a toast.
+  async function refresh(announce = false) {
+    setIsLoading(true);
+    if (announce) await showToast({ style: Toast.Style.Animated, title: "Refreshing…" });
+    try {
+      setSystem(await readSystem());
+      if (announce) await showToast({ style: Toast.Style.Success, title: "Updated" });
+    } catch (error) {
+      await showToast({ style: Toast.Style.Failure, title: "Could not read memory", message: String(error) });
+    }
+    setIsLoading(false);
+  }
+
+  useEffect(() => {
+    refresh();
+  }, []);
 
   async function quit(app: App) {
     const confirmed = await confirmAlert({
@@ -19,20 +35,23 @@ export default function Command() {
     });
     if (!confirmed) return;
     try {
-      quitApp(app.path!);
+      await quitApp(app.path!);
       await showToast({ style: Toast.Style.Success, title: `Asked ${app.name} to quit` });
-      setTimeout(refresh, 1500);
+      setTimeout(() => refresh(), 1500);
     } catch (error) {
       await showToast({ style: Toast.Style.Failure, title: `Could not quit ${app.name}`, message: String(error) });
     }
   }
 
   const refreshAction = (
-    <Action title="Refresh" icon={Icon.ArrowClockwise} shortcut={{ modifiers: ["cmd"], key: "r" }} onAction={refresh} />
+    <Action title="Refresh" icon={Icon.ArrowClockwise} shortcut={{ modifiers: ["cmd"], key: "r" }} onAction={() => refresh(true)} />
   );
 
+  if (!system) return <List isLoading={isLoading} isShowingDetail />;
+  const restartHint = system.uptimeDays >= 3 && system.pressure !== "Green";
+
   return (
-    <List searchBarPlaceholder="Search apps" isShowingDetail>
+    <List searchBarPlaceholder="Search apps" isLoading={isLoading} isShowingDetail>
       <List.Section title="System">
         <List.Item
           title={`Memory pressure: ${system.pressure}`}

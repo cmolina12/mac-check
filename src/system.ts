@@ -1,9 +1,13 @@
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 
 export type App = { name: string; path?: string; command: string; mb: number; processes: number };
 
 const run = (file: string, args: string[]) =>
-  execFileSync(file, args, { encoding: "utf8", maxBuffer: 10 * 1024 * 1024 }).toString();
+  new Promise<string>((resolve, reject) =>
+    execFile(file, args, { encoding: "utf8", maxBuffer: 10 * 1024 * 1024 }, (error, stdout) =>
+      error ? reject(error) : resolve(stdout),
+    ),
+  );
 
 const units: Record<string, number> = { B: 1 / 1024 ** 2, K: 1 / 1024, M: 1, G: 1024 };
 
@@ -35,11 +39,19 @@ export function groupByApp(ps: string, footprint: Map<string, number>): App[] {
   return [...apps.values()].sort((a, b) => b.mb - a.mb);
 }
 
-export function readSystem() {
-  const level = Number(run("/usr/sbin/sysctl", ["-n", "kern.memorystatus_vm_pressure_level"]));
-  const swap = run("/usr/sbin/sysctl", ["-n", "vm.swapusage"]).match(/used = ([\d.]+)M/);
-  const boot = run("/usr/sbin/sysctl", ["-n", "kern.boottime"]).match(/sec = (\d+)/);
-  const vm = run("/usr/bin/vm_stat", []);
+export type System = Awaited<ReturnType<typeof readSystem>>;
+
+/** Runs every command at once; `top` takes ~300 ms and the rest finish well inside it. */
+export async function readSystem() {
+  const [sysctl, vm, ps, top] = await Promise.all([
+    run("/usr/sbin/sysctl", ["-n", "kern.memorystatus_vm_pressure_level", "vm.swapusage", "kern.boottime"]),
+    run("/usr/bin/vm_stat", []),
+    run("/bin/ps", ["-axww", "-o", "pid=,comm="]),
+    run("/usr/bin/top", ["-l", "1", "-stats", "pid,mem"]),
+  ]);
+  const level = Number(sysctl.split("\n")[0]);
+  const swap = sysctl.match(/used = ([\d.]+)M/);
+  const boot = sysctl.match(/sec = (\d+)/);
   const pageSize = Number(vm.match(/page size of (\d+)/)?.[1] ?? 16384);
   const wired = Number(vm.match(/Pages wired down:\s+(\d+)/)?.[1] ?? 0);
 
@@ -48,7 +60,7 @@ export function readSystem() {
     swapGB: Number(swap?.[1] ?? 0) / 1024,
     wiredGB: (wired * pageSize) / 1024 ** 3,
     uptimeDays: boot ? (Date.now() / 1000 - Number(boot[1])) / 86400 : 0,
-    apps: groupByApp(run("/bin/ps", ["-axww", "-o", "pid=,comm="]), parseTop(run("/usr/bin/top", ["-l", "1", "-stats", "pid,mem"]))),
+    apps: groupByApp(ps, parseTop(top)),
   };
 }
 
