@@ -1,13 +1,17 @@
-import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Alert, Cache, Color, confirmAlert, Icon, List, showToast, Toast } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { explainProcess, systemHelp } from "./explain";
 import { App, canQuit, quitApp, readSystem, System } from "./system";
 
 const colors: Record<string, Color> = { Green: Color.Green, Yellow: Color.Yellow, Red: Color.Red };
+// `top` takes ~0.4 s, so opening shows the last result and swaps in fresh numbers when they arrive.
+const cache = new Cache();
+const cached = cache.get("system");
+
 const size = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`);
 
 export default function Command() {
-  const [system, setSystem] = useState<System>();
+  const [system, setSystem] = useState<System | undefined>(cached ? JSON.parse(cached) : undefined);
   const [isLoading, setIsLoading] = useState(true);
 
   // Tinycast only shows loading on an empty list, so a manual refresh says so in a toast.
@@ -15,7 +19,9 @@ export default function Command() {
     setIsLoading(true);
     if (announce) await showToast({ style: Toast.Style.Animated, title: "Refreshing…" });
     try {
-      setSystem(await readSystem());
+      const fresh = await readSystem();
+      setSystem(fresh);
+      cache.set("system", JSON.stringify(fresh));
       if (announce) await showToast({ style: Toast.Style.Success, title: "Updated" });
     } catch (error) {
       await showToast({ style: Toast.Style.Failure, title: "Could not read memory", message: String(error) });
